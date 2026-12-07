@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Phaser Mini Mario</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+    <style>
+        body {
+            text-align: center;
+            font-family: Arial;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Phaser Mini Mario</h1>
+    <p>조작: ← / → 이동, Space 점프, R 다시 시작, N 다음 스테이지</p>
+
+    <script>
+        const config = {
+            type: Phaser.AUTO,
+            width: 700,
+            height: 400,
+            backgroundColor: "#87ceed",
+            physics: {
+                default: "arcade",
+                arcade: {
+                    gravity: { y: 980 },
+                    debug: false
+                }
+            },
+            scene: {
+                create: create,
+                update: update
+            }
+        };
+
+        const game = new Phaser.Game(config);
+
+        let scene;
+        let score = 0;
+        let life = 3;
+        let gameOver = false;
+        let stage = 1;
+        let stageClear = false;
+
+        const stageData = [
+            {
+                platforms: [
+                    { x: 0, y: 360, width: 700, height: 40 },
+                    { x: 140, y: 280, width: 120, height: 20 },
+                    { x: 320, y: 230, width: 120, height: 20 },
+                    { x: 500, y: 170, width: 120, height: 20 }
+                ],
+                coins: [
+                    { x: 180, y: 250 },
+                    { x: 360, y: 190 },
+                    { x: 540, y: 130 }
+                ],
+                mushrooms: [
+                    { x: 280, y: 330 }
+                ],
+                enemies: [
+                    { x: 250, y: 330, speed: 120, minX: 180, maxX: 360 },
+                    { x: 350, y: 200, speed: 90, minX: 320, maxX: 440 }
+                ]
+            },
+            {
+                platforms: [
+                    { x: 0, y: 360, width: 700, height: 40 },
+                    { x: 100, y: 290, width: 100, height: 20 },
+                    { x: 250, y: 230, width: 100, height: 20 },
+                    { x: 400, y: 180, width: 100, height: 20 },
+                    { x: 550, y: 240, width: 100, height: 20 }
+                ],
+                coins: [
+                    { x: 140, y: 260 },
+                    { x: 290, y: 200 },
+                    { x: 440, y: 150 },
+                    { x: 590, y: 210 }
+                ],
+                mushrooms: [
+                    { x: 220, y: 330 },
+                    { x: 470, y: 330 }
+                ],
+                enemies: [
+                    { x: 180, y: 330, speed: 140, minX: 100, maxX: 300 },
+                    { x: 420, y: 150, speed: 100, minX: 400, maxX: 500 },
+                    { x: 570, y: 210, speed: 110, minX: 550, maxX: 650 }
+                ]
+            },
+            {
+                platforms: [
+                    { x: 0, y: 360, width: 700, height: 40 },
+                    { x: 100, y: 300, width: 90, height: 20 },
+                    { x: 220, y: 250, width: 90, height: 20 },
+                    { x: 340, y: 200, width: 90, height: 20 },
+                    { x: 460, y: 150, width: 90, height: 20 },
+                    { x: 580, y: 220, width: 90, height: 20 }
+                ],
+                coins: [
+                    { x: 130, y: 270 },
+                    { x: 250, y: 220 },
+                    { x: 370, y: 170 },
+                    { x: 490, y: 120 },
+                    { x: 610, y: 190 }
+                ],
+                mushrooms: [
+                    { x: 300, y: 330 },
+                    { x: 530, y: 330 }
+                ],
+                enemies: [
+                    { x: 150, y: 330, speed: 160, minX: 100, maxX: 300 },
+                    { x: 350, y: 170, speed: 130, minX: 340, maxX: 430 },
+                    { x: 590, y: 330, speed: 170, minX: 500, maxX: 680 }
+                ]
+            }
+        ];
+
+        let platforms;
+        let coins;
+        let mushrooms;
+        let goal;
+        let player;
+        let enemies;
+
+        let cursors;
+        let spacekey;
+        let restartKey;
+        let nextKey;
+
+        let infoText;
+        let heartText;
+        let messageObjects = [];
+        let powerTimer;
+        let poweredUp = false;
+        let playerSpeed = 300;
+
+        let platformCollider;
+        let coinOverlap;
+        let mushroomOverlap;
+        let goalOverlap;
+        let enemyOverlap;
+
+        function create() {
+            scene = this;
+            score = 0;
+            life = 3;
+            stage = 1;
+            gameOver = false;
+            stageClear = false;
+            poweredUp = false;
+            playerSpeed = 300;
+
+            this.physics.resume();
+
+            const g = this.add.graphics();
+
+            g.fillStyle(0xff0000);
+            g.fillRect(0, 0, 35, 25);
+
+            g.fillStyle(0x0000ff);
+            g.fillRect(0, 20, 35, 25);
+
+            g.fillStyle(0xffffff);
+            g.fillRect(8, 10, 6, 6);
+            g.fillRect(22, 10, 6, 6);
+
+            g.generateTexture("player", 35, 45);
+            g.destroy();
+
+            const e = this.add.graphics();
+
+            e.fillStyle(0x800080);
+            e.fillRect(0, 0, 35, 30);
+
+            e.fillStyle(0xffffff);
+            e.fillRect(7, 8, 6, 6);
+            e.fillRect(22, 8, 6, 6);
+
+            e.generateTexture("enemy", 35, 30);
+            e.destroy();
+
+            const m = this.add.graphics();
+
+            m.fillStyle(0xff0000);
+            m.fillRoundedRect(0, 0, 30, 16, 8);
+
+            m.fillStyle(0xffffff);
+            m.fillCircle(8, 7, 3);
+            m.fillCircle(21, 7, 3);
+
+            m.fillStyle(0xffffff);
+            m.fillRect(8, 14, 14, 13);
+
+            m.fillStyle(0xffcc00);
+            m.fillRect(8, 14, 14, 4);
+
+            m.generateTexture("mushroom", 30, 27);
+            m.destroy();
+
+            player = this.physics.add.sprite(50, 300, "player").setOrigin(0, 0);
+
+            player.setCollideWorldBounds(true);
+
+            this.physics.world.setBoundsCollision(true, true, true, false);
+
+            cursors = this.input.keyboard.createCursorKeys();
+
+            spacekey = this.input.keyboard.addKey(
+                Phaser.Input.Keyboard.KeyCodes.SPACE
+            );
+
+            restartKey = this.input.keyboard.addKey(
+                Phaser.Input.Keyboard.KeyCodes.R
+            );
+
+            nextKey = this.input.keyboard.addKey(
+                Phaser.Input.Keyboard.KeyCodes.N
+            );
+
+            infoText = this.add.text(10, 10, "", {
+                fontSize: "18px",
+                color: "#000000"
+            }).setDepth(10);
+
+            heartText = this.add.text(10, 38, "", {
+                fontSize: "24px",
+                color: "#ff0000"
+            }).setDepth(10);
+
+            createStage(1);
+            updateInfo();
+        }
+
+        function createStage(stageNumber) {
+            const data = stageData[stageNumber - 1];
+
+            platforms = scene.physics.add.staticGroup();
+
+            for (let p of data.platforms) {
+                const rect = scene.add.rectangle(
+                    p.x, p.y, p.width, p.height, 0xA0522D
+                ).setOrigin(0, 0);
+
+                platforms.add(rect);
+
+                rect.body.checkCollision.down = false;
+                rect.body.checkCollision.left = false;
+                rect.body.checkCollision.right = false;
+            }
+
+            coins = scene.physics.add.staticGroup();
+
+            for (let c of data.coins) {
+                coins.add(
+                    scene.add.circle(c.x, c.y, 10, 0xFFD700)
+                );
+            }
+
+            mushrooms = scene.physics.add.staticGroup();
+
+            for (let m of data.mushrooms) {
+                mushrooms.create(m.x, m.y, "mushroom");
+            }
+
+            goal = scene.add.rectangle(
+                650, 300, 30, 60, 0x008000
+            ).setOrigin(0, 0);
+
+            scene.add.rectangle(
+                655, 310, 25, 15, 0xffffff
+            ).setOrigin(0, 0);
+
+            scene.physics.add.existing(goal, true);
+
+            enemies = scene.physics.add.group({
+                allowGravity: false
+            });
+
+            for (let d of data.enemies) {
+                const enemy = enemies.create(
+                    d.x, d.y, "enemy"
+                ).setOrigin(0, 0);
+
+                enemy.setData("minX", d.minX);
+                enemy.setData("maxX", d.maxX);
+                enemy.setVelocityX(d.speed);
+            }
+
+            platformCollider = scene.physics.add.collider(
+                player, platforms
+            );
+
+            coinOverlap = scene.physics.add.overlap(
+                player, coins, collectCoin
+            );
+
+            mushroomOverlap = scene.physics.add.overlap(
+                player, mushrooms, collectMushroom
+            );
+
+            goalOverlap = scene.physics.add.overlap(
+                player, goal, clearGame
+            );
+
+            enemyOverlap = scene.physics.add.overlap(
+                player, enemies, hitEnemy
+            );
+
+            player.setPosition(50, 300);
+            player.setVelocity(0, 0);
+
+            updateInfo();
+        }
+
+        function update() {
+            if (gameOver) {
+                if (Phaser.Input.Keyboard.JustDown(restartKey)) {
+                    this.scene.restart();
+                }
+                return;
+            }
+
+            if (stageClear) {
+                if (Phaser.Input.Keyboard.JustDown(nextKey)) {
+                    nextStage();
+                }
+
+                if (Phaser.Input.Keyboard.JustDown(restartKey)) {
+                    this.scene.restart();
+                }
+
+                return;
+            }
+
+            if (Phaser.Input.Keyboard.JustDown(restartKey)) {
+                this.scene.restart();
+                return;
+            }
+
+            if (cursors.left.isDown) {
+                player.setVelocityX(-playerSpeed);
+            } else if (cursors.right.isDown) {
+                player.setVelocityX(playerSpeed);
+            } else {
+                player.setVelocityX(0);
+            }
+
+            if (
+                Phaser.Input.Keyboard.JustDown(spacekey) &&
+                player.body.onFloor()
+            ) {
+                player.setVelocityY(-470);
+            }
+
+            enemies.getChildren().forEach(function (enemy) {
+                if (enemy.x < enemy.getData("minX")) {
+                    enemy.setVelocityX(
+                        Math.abs(enemy.body.velocity.x)
+                    );
+                }
+
+                if (enemy.x + enemy.width > enemy.getData("maxX")) {
+                    enemy.setVelocityX(
+                        -Math.abs(enemy.body.velocity.x)
+                    );
+                }
+            });
+        }
+
+        function updateInfo() {
+            infoText.setText(
+                "점수: " + score + "   스테이지: " + stage
+            );
+
+            heartText.setText(
+                "♥".repeat(Math.max(0, life))
+            );
+        }
+
+        function collectCoin(player, coin) {
+            coin.destroy();
+            score++;
+            updateInfo();
+        }
+
+        function collectMushroom(player, mushroom) {
+            mushroom.destroy();
+
+            poweredUp = true;
+            playerSpeed = 450;
+
+            if (powerTimer) {
+                powerTimer.remove();
+            }
+
+            player.setTint(0xffff00);
+
+            powerTimer = scene.time.delayedCall(7000, function () {
+                poweredUp = false;
+                playerSpeed = 300;
+
+                if (player.active) {
+                    player.clearTint();
+                }
+            });
+
+            score += 5;
+            updateInfo();
+        }
+
+        function clearGame() {
+            if (gameOver || stageClear) return;
+
+            stageClear = true;
+
+            player.setVelocity(0, 0);
+            player.body.enable = false;
+
+            scene.physics.pause();
+
+            if (stage < 3) {
+                showMessage(
+                    "스테이지 " + stage + " 클리어!",
+                    "N 키를 눌러 다음 스테이지"
+                );
+            } else {
+                gameOver = true;
+
+                showMessage(
+                    "모든 스테이지 클리어!",
+                    "R 키를 눌러 다시 시작"
+                );
+            }
+        }
+
+        function nextStage() {
+            if (stage >= 3) return;
+
+            clearMessage();
+
+            if (platformCollider) platformCollider.destroy();
+            if (coinOverlap) coinOverlap.destroy();
+            if (mushroomOverlap) mushroomOverlap.destroy();
+            if (goalOverlap) goalOverlap.destroy();
+            if (enemyOverlap) enemyOverlap.destroy();
+
+            platforms.clear(true, true);
+            coins.clear(true, true);
+            mushrooms.clear(true, true);
+            enemies.clear(true, true);
+
+            goal.destroy();
+
+            stage++;
+            stageClear = false;
+
+            poweredUp = false;
+            playerSpeed = 300;
+
+            if (powerTimer) {
+                powerTimer.remove();
+            }
+
+            player.clearTint();
+            player.body.enable = true;
+
+            scene.physics.resume();
+
+            createStage(stage);
+            updateInfo();
+        }
+
+        function showMessage(message, subMessage) {
+            clearMessage();
+
+            const background = scene.add.rectangle(
+                0, 0, 700, 400, 0x000000, 0.7
+            ).setOrigin(0, 0).setDepth(20);
+
+            const title = scene.add.text(350, 100, message, {
+                fontSize: "34px",
+                color: "#ffffff",
+                padding: { top: 10 }
+            }).setOrigin(0.5).setDepth(21);
+
+            const scoreText = scene.add.text(
+                350, 220, "점수: " + score, {
+                fontSize: "30px",
+                color: "#ffffff",
+                padding: { top: 10 }
+            }
+            ).setOrigin(0.5).setDepth(21);
+
+            const instruction = scene.add.text(
+                350, 300, subMessage, {
+                fontSize: "20px",
+                color: "#ffffff"
+            }
+            ).setOrigin(0.5).setDepth(21);
+
+            messageObjects = [
+                background,
+                title,
+                scoreText,
+                instruction
+            ];
+        }
+
+        function clearMessage() {
+            messageObjects.forEach(function (obj) {
+                obj.destroy();
+            });
+
+            messageObjects = [];
+        }
+
+        function endgame() {
+            if (gameOver) return;
+
+            gameOver = true;
+            scene.physics.pause();
+
+            showMessage(
+                "게임 오버!",
+                "R 키를 눌러 다시 시작"
+            );
+        }
+
+        function hitEnemy(player, enemy) {
+            if (gameOver || stageClear) return;
+
+            const falling = player.body.velocity.y > 0;
+            const onHead =
+                player.body.bottom - enemy.body.top < 15;
+
+            if (falling && onHead) {
+                enemy.destroy();
+                player.setVelocityY(-300);
+                score += 2;
+            } else {
+                if (poweredUp) {
+                    poweredUp = false;
+                    playerSpeed = 300;
+
+                    if (powerTimer) {
+                        powerTimer.remove();
+                    }
+
+                    player.clearTint();
+                    resetPlayer();
+                } else {
+                    life--;
+                    resetPlayer();
+
+                    if (life <= 0) {
+                        updateInfo();
+                        endgame();
+                        return;
+                    }
+                }
+            }
+
+            updateInfo();
+        }
+
+        function resetPlayer() {
+            player.setPosition(50, 300);
+            player.setVelocity(0, 0);
+        }
+
+    </script>
+
+</body>
+
+</html>
